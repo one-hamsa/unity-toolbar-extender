@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Profiling;
 
 namespace UnityToolbarExtender
 {
@@ -14,6 +15,7 @@ namespace UnityToolbarExtender
 
 		public static readonly List<Action> LeftToolbarGUI = new List<Action>();
 		public static readonly List<Action> RightToolbarGUI = new List<Action>();
+		public static readonly List<Action> PlayModeToolbarGUI = new List<Action>();
 
 		static ToolbarExtender()
 		{
@@ -41,6 +43,7 @@ namespace UnityToolbarExtender
 			ToolbarCallback.OnToolbarGUI = OnGUI;
 			ToolbarCallback.OnToolbarGUILeft = GUILeft;
 			ToolbarCallback.OnToolbarGUIRight = GUIRight;
+			ToolbarCallback.OnToolbarGUIPlayMode = GUIPlayMode;
 		}
 
 #if UNITY_2019_3_OR_NEWER
@@ -148,22 +151,39 @@ namespace UnityToolbarExtender
 			}
 		}
 		
-		public static void GUILeft() {
+		public static void GUILeft()
+		{
+			Profiler.BeginSample("ToolbarExtender: GUILeft");
 			GUILayout.BeginHorizontal();
 			foreach (var handler in LeftToolbarGUI)
 			{
 				handler();
 			}
 			GUILayout.EndHorizontal();
+			Profiler.EndSample();
 		}
 		
 		public static void GUIRight() {
+			Profiler.BeginSample("ToolbarExtender: GUIRight");
 			GUILayout.BeginHorizontal();
 			foreach (var handler in RightToolbarGUI)
 			{
 				handler();
 			}
 			GUILayout.EndHorizontal();
+			Profiler.EndSample();
 		}
+
+		public static void GUIPlayMode()
+		{
+			GUILayout.BeginHorizontal();
+			foreach (var handler in PlayModeToolbarGUI)
+			{
+				handler();
+			}
+			GUILayout.EndHorizontal();
+		}
+
+		public static void Repaint() => ToolbarCallback.Repaint();
 	}
 }

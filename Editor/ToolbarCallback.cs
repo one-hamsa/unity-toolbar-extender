@@ -13,8 +13,11 @@ namespace UnityToolbarExtender
 {
 	public static class ToolbarCallback
 	{
+		delegate void RepaintDelegate();
+		
 		static Type m_toolbarType = typeof(Editor).Assembly.GetType("UnityEditor.Toolbar");
 		static Type m_guiViewType = typeof(Editor).Assembly.GetType("UnityEditor.GUIView");
+		static MethodInfo m_repaintToolbar = m_toolbarType.GetMethod("Repaint");
 #if UNITY_2020_1_OR_NEWER
 		static Type m_iWindowBackendType = typeof(Editor).Assembly.GetType("UnityEditor.IWindowBackend");
 		static PropertyInfo m_windowBackend = m_guiViewType.GetProperty("windowBackend",
@@ -28,6 +31,7 @@ namespace UnityToolbarExtender
 		static FieldInfo m_imguiContainerOnGui = typeof(IMGUIContainer).GetField("m_OnGUIHandler",
 			BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
 		static ScriptableObject m_currentToolbar;
+		private static RepaintDelegate m_repaintDelegate;
 
 		/// <summary>
 		/// Callback for toolbar OnGUI method.
@@ -35,6 +39,7 @@ namespace UnityToolbarExtender
 		public static Action OnToolbarGUI;
 		public static Action OnToolbarGUILeft;
 		public static Action OnToolbarGUIRight;
+		public static Action OnToolbarGUIPlayMode;
 
 #if UNITY_6000_3_OR_NEWER
 		// bypass Unity 6.3+ warnings about unsupported elements by using a weirder callback reflection method
@@ -141,6 +146,8 @@ namespace UnityToolbarExtender
 
 			EditorApplication.update -= Initialize;
 		}
+		
+		internal static void Repaint() => m_repaintDelegate();
 
 		// end Unity 6.3 workaround
 #else		
@@ -150,6 +157,7 @@ namespace UnityToolbarExtender
 			EditorApplication.update -= OnUpdate;
 			EditorApplication.update += OnUpdate;
 		}
+
 
 		static void OnUpdate()
 		{
@@ -161,14 +169,17 @@ namespace UnityToolbarExtender
 				m_currentToolbar = toolbars.Length > 0 ? (ScriptableObject) toolbars[0] : null;
 				if (m_currentToolbar != null)
 				{ 
+					m_repaintDelegate = Delegate.CreateDelegate(typeof(RepaintDelegate), m_currentToolbar, m_repaintToolbar) as RepaintDelegate;
+					
 #if UNITY_2021_1_OR_NEWER
 					var root = m_currentToolbar.GetType().GetField("m_Root", BindingFlags.NonPublic | BindingFlags.Instance);
 					var rawRoot = root.GetValue(m_currentToolbar);
 					var mRoot = rawRoot as VisualElement;
 					RegisterCallback("ToolbarZoneLeftAlign", OnToolbarGUILeft);
 					RegisterCallback("ToolbarZoneRightAlign", OnToolbarGUIRight);
+					RegisterCallback("ToolbarZonePlayMode", OnToolbarGUIPlayMode, Position.Absolute);
 
-					void RegisterCallback(string root, Action cb) {
+					void RegisterCallback(string root, Action cb, Position position = Position.Relative) {
 						var toolbarZone = mRoot.Q(root);
 
 						var parent = new VisualElement()
@@ -176,10 +187,11 @@ namespace UnityToolbarExtender
 							style = {
 								flexGrow = 1,
 								flexDirection = FlexDirection.Row,
+								position = position,
+								left = 0,
 							}
 						};
 						var container = new IMGUIContainer();
-						container.style.flexGrow = 1;
 						container.onGUIHandler += () => { 
 							cb?.Invoke();
 						}; 
@@ -216,7 +228,6 @@ namespace UnityToolbarExtender
 			var handler = OnToolbarGUI;
 			if (handler != null) handler();
 		}
-
 #endif
 	}
 }
